@@ -179,7 +179,7 @@ class LaunchSettings:
     engine_path: str | None = None           # hy4-flash source build, kept in saved launch presets
     pack_path: str | None = None
     expert_vram: float | None = None           # hy4-flash resident expert budget, GiB
-    resident_experts: bool = False             # split hy4-flash trunk experts across GPU and RAM
+    resident_experts: bool = False             # hy4-flash: split trunk experts across GPU and RAM; Qwen4-35B-A3B: the engine's low-RAM resident mode
     dfly_model: str | None = None             # external hy4-flash draft GGUF
     draft_tokens: int | None = None            # hy4-flash speculative tokens per verify window (1..7)
     data_dir: str | None = None                # where model files are stored (None: the Strata default)

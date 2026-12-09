@@ -75,6 +75,13 @@ class Sidecars(unittest.TestCase):
         self.assertIn("--vision", args)
 
     @mock.patch.dict(F.STRATA_BUILD_FLAG_READY, STRATA_READY)          # the strata-q4-lite engine takes every optional flag: the older behaviour
+    def test_the_low_ram_resident_flag_rides_through_to_the_engine(self):
+        cfg = self.cfg(args=[*GGUF["args"], "--resident-experts"])
+        with with_info({"arch": "qwen4exp_q4_lite", "images": "1"}):
+            args = server.engine_args(cfg, EXE, announce=False)
+        self.assertIn("--resident-experts", args)
+
+    @mock.patch.dict(F.STRATA_BUILD_FLAG_READY, STRATA_READY)          # the strata-q4-lite engine takes every optional flag: the older behaviour
     def test_the_sidecar_becomes_the_engines_flag_for_auto_and_on_and_not_for_off(self):
         for mode in ("auto", "on"):
             with with_info({"arch": "x", "images": "1", "mtp": "1"}):

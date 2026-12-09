@@ -1224,6 +1224,8 @@ def derive_config(base: dict, s: S.LaunchSettings, *, bool_flags: frozenset[str]
                 at = cargs.index(vflag)
                 del cargs[at:at + (2 if at + 1 < len(cargs) and not cargs[at + 1].startswith("--") else 1)]
             cfg["args"] = cargs
+        if s.resident_experts and "--resident-experts" not in extra:
+            extra = {**extra, "--resident-experts": "on"}
         reader = cfg.get("vision")
         if s.vision == "cpu" and isinstance(reader, dict) and reader.get("gpu"):
             from strata_control import vision_reader

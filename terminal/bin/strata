@@ -62,6 +62,12 @@ pick_python() {
     if is_runnable "$candidate"; then printf '%s\n' "$candidate"; return 0; fi
   done
 
+  for candidate in \
+      "$HERE/../.venv/bin/python3" "$HERE/../.venv/bin/python" \
+      "$HERE/../.venv/Scripts/python.exe"; do
+    if is_runnable "$candidate"; then printf '%s\n' "$candidate"; return 0; fi
+  done
+
   # Anything on PATH that is new enough, then the usual places an interpreter lives on macOS
   # without being on a non-interactive PATH (Homebrew, python.org, and the interpreter a DeepSeek
   # Harness installation already ships, which is a legitimate Python 3.12 to reuse rather than

@@ -1168,5 +1168,55 @@ class StrataFlagsComing(unittest.TestCase):
         self.assertFalse(any(n.text in (note, F.STRATA_COMING_NOTE) for n in ready))
 
 
+class ResidentExperts(unittest.TestCase):
+    """--resident-experts for Qwen4-35B-A3B: the engine's low-RAM resident mode. The flag is an explicit launch value
+    (strata_control/arg_layers.py: written to "args" and "user_args", named by "launch_set", gone when left out);
+    the other hy4-flash-only options and the other families keep their refusal (strata_cli/launch/cmd.py)."""
+
+    def test_apply_defaults_accepts_it_for_qwen4(self):
+        from tests.terminal.launch_support import HW_12, Home, catalog
+        with Home():
+            s, _notes = C.apply_defaults(S.LaunchSettings(family=FAM, model="Balanced", resident_experts=True), catalog(HW_12))
+        self.assertTrue(s.resident_experts)
+
+    def test_the_hy4_flash_only_options_stay_refused_for_qwen4(self):
+        from tests.terminal.launch_support import HW_12, Home, catalog
+        with Home():
+            cat = catalog(HW_12)
+            for kw in ({"engine_path": "C:/e/strata"}, {"pack_path": "C:/p"}, {"expert_vram": 4.0}, {"dfly_model": "C:/d.gguf"}):
+                with self.assertRaisesRegex(ValueError, "hy4-flash launch options"):
+                    C.apply_defaults(S.LaunchSettings(family=FAM, model="Balanced", **kw), cat)
+
+    def test_other_families_still_refuse_it(self):
+        from tests.terminal.launch_support import HW_12, Home, catalog
+        with Home():
+            cat = catalog(HW_12)
+            with self.assertRaisesRegex(ValueError, "hy4-flash and Qwen4-35B-A3B"):
+                C.apply_defaults(S.LaunchSettings(family="qwen", model="IQ3_XXS", resident_experts=True), cat)
+
+    def test_derive_config_writes_the_flag_as_an_explicit_launch_value(self):
+        from strata_control import arg_layers, user_args
+        cfg = derive(resident_experts=True)
+        self.assertIn("--resident-experts", cfg["args"])
+        self.assertEqual(cfg.get(arg_layers.EXPLICIT_KEY), ["--resident-experts"])
+        self.assertIn("--resident-experts", user_args.flat(user_args.groups(cfg.get(user_args.USER_KEY))))
+
+    def test_nothing_is_written_when_it_is_not_given(self):
+        from strata_control import arg_layers
+        cfg = derive()
+        self.assertNotIn("--resident-experts", cfg["args"])
+        self.assertNotIn(arg_layers.EXPLICIT_KEY, cfg)
+
+    def test_a_flag_given_once_is_gone_at_the_next_launch(self):
+        cfg = derive(resident_experts=True)
+        again = R.derive_config(BASE, S.LaunchSettings(family=FAM, port=8123), bool_flags=tune_knobs.BOOL_FLAGS, log="x.log", prev=cfg)
+        self.assertNotIn("--resident-experts", again["args"])
+
+    def test_flags_text_and_a_saved_preset_carry_the_choice(self):
+        s = S.LaunchSettings(family=FAM, model="UD-IQ3_XXS", resident_experts=True)
+        self.assertIn("--resident-experts", S.flags_text(s))
+        self.assertTrue(S.LaunchSettings.from_dict(s.to_dict()).resident_experts)
+
+
 if __name__ == "__main__":
     unittest.main()
