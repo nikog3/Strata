@@ -11,6 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 
@@ -94,6 +95,15 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+@lru_cache(maxsize=16)
+def _opener_for(base_url: str) -> urllib.request.OpenerDirector:
+    """One opener per server root. Building one constructs an HTTPSHandler, whose default SSL context loads
+    the Windows certificate store (~0.1-0.15 s CPU); building it on every poll kept an idle monitor near half a core."""
+    host = urllib.parse.urlsplit(base_url).hostname or ""
+    direct = [urllib.request.ProxyHandler({})] if this_computer(host) else []
+    return urllib.request.build_opener(_NoRedirect, *direct)
+
+
 @dataclass(frozen=True)
 class Endpoint:
     root: str
@@ -118,8 +128,7 @@ class Endpoint:
         if self.credential:
             headers["Authorization"] = "Bearer " + self.credential
         req = urllib.request.Request(self.base_url + path, headers=headers)
-        direct = [urllib.request.ProxyHandler({})] if this_computer(urllib.parse.urlsplit(self.base_url).hostname or "") else []
-        opener = urllib.request.build_opener(_NoRedirect, *direct)
+        opener = _opener_for(self.base_url)
         try:
             with opener.open(req, timeout=self.timeout) as response:
                 content_type = response.headers.get("Content-Type", "")
