@@ -37,6 +37,12 @@ GPU_READERS = (GPU_READER, SYCL_READER)       # the GPU reader of an engine fold
 #: stopped when idle (serve/server.py apply_vision_defaults), with the CPU reader (the same program without --gpu) when the card has no room.
 GPU_MIN_VRAM_GB = 23.0
 
+#: The picture budget (vision.max_tokens) each reader device gets by default (setup.VISION in setup.py, the same numbers): a GPU reader
+#: reads a picture at up to 1024 tokens, the CPU reader at up to 300 (encoding costs seconds on the CPU, #625).  A launch that promotes the
+#: reader from the CPU to the GPU (--vision gpu on a small card, launch/runner.py) gives it the GPU number unless the budget was chosen.
+GPU_MAX_TOKENS = 1024
+CPU_MAX_TOKENS = 300
+
 #: The one exception to that rule.  An Intel Arc of 24 GB or more keeps the CPU reader by default: the SYCL GPU reader works (tested on an A750,
 #: forced with --vision gpu: 0.16 s a picture against 1.7 s on the CPU, embeddings cosine >= 0.995 to the CPU reader's) but it needs the oneAPI
 #: runtime on the PC and has not run on a 24 GB+ card (an Arc Pro B70 is allowed since 2026-10-22; the CPU reader is what it gets).  --vision gpu asks for it.  Set True when a 24 GB+ Arc has run it.

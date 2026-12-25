@@ -165,6 +165,9 @@ def add_parsers(sp: argparse._SubParsersAction) -> list[argparse.ArgumentParser]
                         "other families: CPU under 24 GB, GPU from 24 GB); gpu / cpu choose one; off turns pictures off")
     g.add_argument("--vision-mode", type=_choice("a picture device", ("cpu", "gpu")), metavar="cpu|gpu",
                    help="choose where the picture encoder runs (cpu or gpu; alias for --vision cpu|gpu so users on 20 GB+ cards can move NemoChonk vision to GPU anytime)")
+    g.add_argument("--vision-tokens", type=int, metavar="N",
+                   help="how many tokens one picture may become (the picture budget): the GPU reader's default is 1024, the CPU reader's 300. "
+                        "More detail on large pictures at the cost of a little more memory and time per picture")
     g.add_argument("--parallel", type=_parallel, metavar="N", help="requests answered at the same time, 1 to 64 (Inkling-2-Mini runs up to 64; the Qwen engine keeps 16 on NVIDIA and AMD cards and 8 elsewhere; Hy4-Flash answers one; default: fit to your graphics card; one request at a time with the DFlash2 drafter)")
     g.add_argument("--mtp", type=_choice("a draft layer setting", S.MTP_MODES), metavar="on|off|auto",
                    help="the draft layer that makes answers faster. off starts without it: about 1 GB less graphics memory and less RAM, "
@@ -394,6 +397,8 @@ def settings_from_args(a: argparse.Namespace, catalog=None) -> tuple[S.LaunchSet
         s.kv = a.kv
     if a.vision:
         s.vision = a.vision
+    if getattr(a, "vision_tokens", None):
+        s.vision_tokens = a.vision_tokens
     if getattr(a, "vision_mode", None) and s.vision not in ("off", "no"):
         s.vision = a.vision_mode
     if a.parallel:

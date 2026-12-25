@@ -1230,6 +1230,22 @@ def derive_config(base: dict, s: S.LaunchSettings, *, bool_flags: frozenset[str]
         if s.vision == "cpu" and isinstance(reader, dict) and reader.get("gpu"):
             from strata_control import vision_reader
             cfg["vision"] = vision_reader.cpu_fallback(reader, same_program=True) or {**reader, "gpu": False}
+        elif s.vision == "gpu" and isinstance(reader, dict) and not reader.get("gpu"):
+            # `--vision gpu` is kept as asked even on a small card (setup's rule, vision_reader.wanted): the encoder runs on the card,
+            # on demand — "elastic" starts it with the first picture and stops it after elastic_idle_s without one
+            # (vision_reader.ELASTIC_IDLE_S_DEFAULT); "vram_elastic" is the engine's --vram-elastic: the expert cache gives the
+            # reader its room when a picture comes and takes it back when idle. The server's own on-demand rule (serve's
+            # apply_vision_defaults) does not apply with batch slots, so this launch says it here.
+            # The budget comes from the CPU section (300, setup's CPU default): the card's reader reads at up to 1024 (vision_reader.
+            # GPU_MAX_TOKENS), so a picture the GPU reads at 1024 must not stay clamped at the CPU number; a chosen budget stays.
+            from strata_control import vision_reader as _vr
+            promoted = {**reader, "gpu": True, "elastic": True}
+            if promoted.get("max_tokens") == _vr.CPU_MAX_TOKENS:
+                promoted["max_tokens"] = _vr.GPU_MAX_TOKENS
+            cfg["vision"] = promoted
+            cfg["vram_elastic"] = True
+        if s.vision_tokens and s.vision not in ("off", "no") and isinstance(cfg.get("vision"), dict):
+            cfg["vision"] = {**cfg["vision"], "max_tokens": int(s.vision_tokens)}   # the budget this launch names (--vision-tokens), also when setup is skipped (already installed)
     if is_nemochonk:                                         # NemoChonk-Nano-95B-A7B: reasoning effort (the model card's low / high / max; off = no [MODEL_SETTINGS] block), the DMTP5 shard, the engine flags of this launch
         from strata_control import nemochonk_family as _NF, nemochonk_fit as _NFIT
         cfg.pop("mtp", None)
@@ -2024,6 +2040,8 @@ class Runner:
         if ctx:
             args += ["--context", str(ctx)]
         args += ["--vision", self.vision_word()]             # (Hy4-Flash: images are on by default; setup takes any word but no / none as "on")
+        if self.is_qwen4() and s.vision_tokens:
+            args += ["--vision-tokens", str(int(s.vision_tokens))]      # the picture budget the person chose (setup's --vision-tokens, #625)
         if s.kv and (not self.is_native_strata_family() or self.is_qwen4() or (self.is_nemochonk() and str(s.kv).lower() in ("bf16", "q8_0", "q4_0")) or (self.is_glimmer() and str(s.kv).lower() in ("auto", "fp16", "q8_0", "q5_0", "q4_1", "nvfp4", "q4_0"))):      # Qwen/Gyro/Qwen4/NemoChonk/Glimmer KV formats
             args += ["--kv", s.kv]
         elif s.kv and self.is_inkling():

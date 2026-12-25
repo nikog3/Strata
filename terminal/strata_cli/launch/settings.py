@@ -188,6 +188,7 @@ class LaunchSettings:
     context: int | None = None
     kv: str | None = None                      # None = int8 above 8K, as setup
     vision: str | None = None                  # None = the default (on when the model can read pictures and the engine has the reader), off | on | gpu | cpu
+    vision_tokens: int | None = None           # the picture budget (setup's --vision-tokens): the GPU reader's default is 1024, the CPU reader's 300; None = the default
     parallel: int | None = None                # None = fit to the card
     drafting: str | None = None                # None = Auto (recommended): the table in strata_control/drafting.py; mtp | dflash2 | off choose one. Saved in the launch config
     draft_vocab: str | None = None              # setup's token subset for the MTP/DFlash2 draft head
@@ -995,6 +996,8 @@ def flags_text(s: LaunchSettings, *, preset: str | None = None) -> str:
             parts.append(f"--kv {s.kv}")
         if s.vision:
             parts.append(f"--vision {s.vision}")
+        if s.vision_tokens:
+            parts.append(f"--vision-tokens {s.vision_tokens}")
         if s.parallel:
             parts.append(f"--parallel {s.parallel}")
         if s.mtp:

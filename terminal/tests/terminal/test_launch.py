@@ -384,6 +384,40 @@ class RunConfig(unittest.TestCase):
         default = derive_config(base, S.LaunchSettings(), bool_flags=frozenset())
         self.assertEqual(default["vision"], vision)
 
+    def test_qwen4_vision_gpu_puts_the_reader_on_the_card_on_demand(self):
+        from serve.server import Vision
+
+        vision = {"exe": "/fixture/strata-vision", "mmproj": "/fixture/vision.gguf",
+                  "model": "/fixture/Compact.gguf", "gpu": False, "max_tokens": 300, "threads": 4}
+        cfg = derive_config({**self.Q4_BASE, "vision": vision}, S.LaunchSettings(vision="gpu"), bool_flags=frozenset())
+        self.assertIs(cfg["vision"]["gpu"], True)                       # `--vision gpu` is kept as asked on a small card (setup's rule)
+        self.assertIs(cfg["vision"]["elastic"], True)                   # on demand: starts with the first picture, stops when idle
+        self.assertIs(cfg["vram_elastic"], True)                        # the engine's --vram-elastic: the expert cache gives its room and takes it back
+        self.assertEqual(cfg["vision"]["max_tokens"], 1024)             # the CPU section's budget (300, the CPU default) becomes the GPU reader's 1024
+        self.assertIn("--gpu", Vision.reader_args(cfg["vision"]))
+        self.assertEqual(Vision.reader_args(cfg["vision"])[Vision.reader_args(cfg["vision"]).index("--max-tokens") + 1], "1024")
+        self.assertIs(vision["gpu"], False)                             # the installed config is never edited
+        chosen = derive_config({**self.Q4_BASE, "vision": {**vision, "max_tokens": 640}}, S.LaunchSettings(vision="gpu"), bool_flags=frozenset())
+        self.assertEqual(chosen["vision"]["max_tokens"], 640)           # a budget the person chose stays, whatever the device
+        resident = derive_config({**self.Q4_BASE, "vision": {**vision, "gpu": True}}, S.LaunchSettings(vision="gpu"), bool_flags=frozenset())
+        self.assertNotIn("elastic", resident["vision"])                 # a reader the install already put on the card: the server's own rule decides
+        self.assertNotIn("vram_elastic", resident)
+
+    def test_the_vision_tokens_flag_reaches_settings_the_line_and_the_preset(self):
+        import argparse
+        from strata_cli.launch.cmd import add_parsers, settings_from_args
+        with Home():
+            sp = argparse.ArgumentParser()
+            add_parsers(sp.add_subparsers())
+            a = sp.parse_args(["launch", "--family", "qwen4-35b-a3b", "--model", "UkisAI-GSQ-RCO-IQ3_S", "--vision", "gpu", "--vision-tokens", "2048"])
+            s, _ = settings_from_args(a, catalog=catalog(HW_12))
+            self.assertEqual((s.vision, s.vision_tokens), ("gpu", 2048))
+            self.assertIn("--vision-tokens 2048", S.flags_text(s))                     # the copyable line says it
+            self.assertEqual(S.LaunchSettings.from_dict(s.to_dict()).vision_tokens, 2048)   # and the preset keeps it
+            cfg = derive_config({**self.Q4_BASE, "vision": {"exe": "/fixture/v", "gpu": True, "max_tokens": 1024}},
+                                S.LaunchSettings(vision="gpu", vision_tokens=2048), bool_flags=frozenset())
+            self.assertEqual(cfg["vision"]["max_tokens"], 2048)                        # and it reaches the run config (setup skipped: derive_config applies it)
+
     def test_thinking_level_survives_a_bare_launch_and_a_restart(self):
         # `strata launch --effort off` ran with Off; the next `strata launch` (no flag, or a preset without one) rebuilds the config from the installed one
         # (effort high) and used to think again: the report "the settings in Strata do not stop it from thinking".
