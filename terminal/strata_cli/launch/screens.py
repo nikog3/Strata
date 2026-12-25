@@ -1456,13 +1456,17 @@ class PicturesScreen(Base):
         self.supported = True if r is None else r.images
         self.not_on_card = False if (self.is_native_strata() or S.is_hy4_gguf(s)) else self.ctx.catalog.pictures_not_on_card(s.family)        # the family exempts Qwen4 (strata-q4-lite reads pictures itself), Ling, Hy4 and Inkling: asked without it a Linux Intel Arc card said "not available on Intel Arc cards yet" for a Qwen4 tier (0.2.30 known issue)
         items = [Item(["No pictures"], key="off")]
+        gpu_at = None                                        # local fork: under the 24 GB rule "Yes" resolves to the CPU reader; this entry asks for the card's reader explicitly (on demand, elastic)
         if self.supported and self.not_on_card:              # T14: an Intel Arc card starts text-only for now: do not offer what does not work
             items.append(Item([Cell("Yes, read pictures: not available on Intel Arc cards yet", MUTE)], key="on", enabled=False))
         elif self.supported:
             items.append(Item(["Yes, read pictures" + ("  (this engine has no picture reader)" if self.reader() == "missing" else "")], key="on"))
+            if self.reader() != "missing" and not self.is_native_strata():
+                items.append(Item(["Yes, on the graphics card"], key="gpu"))
+                gpu_at = len(items) - 1
         else:
             items.append(Item([Cell("Yes, read pictures: not available for this model yet", MUTE)], key="on", enabled=False))
-        sel = 1 if s.vision not in ("off", "no") and self.supported and not self.not_on_card and self.reader() != "missing" else 0       # pictures are on unless someone said off
+        sel = gpu_at if s.vision == "gpu" and gpu_at is not None else (1 if s.vision not in ("off", "no") and self.supported and not self.not_on_card and self.reader() != "missing" else 0)       # pictures are on unless someone said off; the card entry when it was chosen
         self.query_one(Menu).set_items(items, sel)
         self.paint()
 
@@ -1492,6 +1496,8 @@ class PicturesScreen(Base):
             return Text("Intel Arc cards cannot read pictures with Strata yet, so pictures stay off and the model answers text only. "
                         "Pictures work on NVIDIA and AMD cards and on a Mac.", style=WARN)
         out = Text("Pictures are on by default. They add " + extra + " Say No if you only chat in text.", style=MUTE)
+        if self.supported and not self.not_on_card and self.reader() != "missing" and not self.is_native_strata():
+            out.append("\n'Yes, on the graphics card' runs the reader on the card, on demand: it takes the card's memory back when no picture is being read.")
         if self.reader() == "missing":
             out.append("\nHeads up: the engine installed here does not carry the picture reader, so the model would answer text only. "
                        "Update the engine, or say No.", style=WARN)

@@ -418,6 +418,38 @@ class RunConfig(unittest.TestCase):
                                 S.LaunchSettings(vision="gpu", vision_tokens=2048), bool_flags=frozenset())
             self.assertEqual(cfg["vision"]["max_tokens"], 2048)                        # and it reaches the run config (setup skipped: derive_config applies it)
 
+    def test_the_pictures_screen_card_choice_reaches_settings(self):
+        # local fork: the screen's "Yes" resolves through the 24 GB rule (CPU under 24 GB); the "gpu" entry asks for the card's reader and must reach settings.vision as asked (vision_word passes "gpu" to setup, #11143)
+        from strata_cli.launch.screens import PicturesScreen
+
+        class FakeCatalog:
+            def __init__(self, device):
+                self.device = device
+
+            def picture_default(self, images):
+                return self.device
+
+        def screen_for(device, key):
+            s = S.LaunchSettings(family="qwen4-35b-a3b")
+
+            class CardScreen(PicturesScreen):
+                pass
+
+            CardScreen.ctx = type("Ctx", (), {"settings": s, "catalog": FakeCatalog(device)})()   # shadows the app-backed property for this test
+            sc = CardScreen()
+            sc.menu = lambda: type("M", (), {"current": type("Cur", (), {"key": key})()})()
+            return s, sc
+
+        s, sc = screen_for("cpu", "gpu")
+        sc.commit()
+        self.assertEqual(s.vision, "gpu")
+        s, sc = screen_for("cpu", "on")
+        sc.commit()
+        self.assertEqual(s.vision, "cpu")                        # "Yes" still resolves through the 24 GB rule
+        s, sc = screen_for("off", "off")
+        sc.commit()
+        self.assertEqual(s.vision, "off")
+
     def test_thinking_level_survives_a_bare_launch_and_a_restart(self):
         # `strata launch --effort off` ran with Off; the next `strata launch` (no flag, or a preset without one) rebuilds the config from the installed one
         # (effort high) and used to think again: the report "the settings in Strata do not stop it from thinking".
