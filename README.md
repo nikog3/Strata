@@ -330,7 +330,7 @@ All supporters and how to support Strata: [SUPPORTERS.md](SUPPORTERS.md)
 
 ## Fork local — modifications locales
 
-> Section tenue par le fork `nikog3/Strata` (branche `main`), pas par l'amont. But : pouvoir retirer chaque ligne quand `Niko1221/Strata` l'absorbe. À relire après chaque `git merge origin/main`. Journal machine détaillé : [NOTES-LOCAL-SETUP.md](NOTES-LOCAL-SETUP.md) (§1–§11).
+> Section tenue par le fork `nikog3/Strata` (branche `main`), pas par l'amont. But : pouvoir retirer chaque ligne quand `Niko1221/Strata` l'absorbe. À relire après chaque `git merge origin/main`. Journal machine détaillé : `NOTES-LOCAL-SETUP.md` (§1–§11), fichier local gardé hors du repo.
 
 ### A. Modifications de code suivies — retirables quand l'amont les absorbe
 
@@ -345,9 +345,8 @@ All supporters and how to support Strata: [SUPPORTERS.md](SUPPORTERS.md)
 
 - 11 `build-*.bat` : builds moteur à plancher AVX/SSE4.2 pour i7-2700K **sans AVX2** (`-DSTRATA_ISA_FLOOR=avx`, engine/CMakeLists.txt:56) — q4_lite (0.1.75.2→0.1.94), glimmer (baseline SSE4.2 + dispatch runtime), flashnext, nemochonk, standalone ;
 - 3 `pack_*.py` : packaging des composants locaux `...-cuda-local` (q4_lite, glimmer) ;
+- `NOTES-LOCAL-SETUP.md` : journal perso (épingle moteur, pare-feu, procédures de mise à jour) — gardé hors du repo, jamais poussé ;
 - 12 `.bak` (run configs, `qwen4_family/fit.py` du 16/12), `.openfox/`, `.playwright-cli/`, `terminal/nul` — laissés untracked.
-
-Le journal perso `NOTES-LOCAL-SETUP.md` (épingle moteur, pare-feu, procédures de mise à jour) est **suivi dans le fork** — il n'est jamais poussé en amont.
 
 ### C. Branches de sécurité supprimées le 2026-12-25 (pointes recoverables ~30 jours via reflog)
 
