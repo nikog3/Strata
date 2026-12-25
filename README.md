@@ -326,3 +326,34 @@ All supporters and how to support Strata: [SUPPORTERS.md](SUPPORTERS.md)
 
 **Sponsorships, hardware partnerships or collaborations:** [niko.veit@outlook.com](mailto:niko.veit@outlook.com).
 
+---
+
+## Fork local — modifications locales
+
+> Section tenue par le fork `nikog3/Strata` (branche `main`), pas par l'amont. But : pouvoir retirer chaque ligne quand `Niko1221/Strata` l'absorbe. À relire après chaque `git merge origin/main`. Journal machine détaillé : [NOTES-LOCAL-SETUP.md](NOTES-LOCAL-SETUP.md) (§1–§11).
+
+### A. Modifications de code suivies — retirables quand l'amont les absorbe
+
+| # | Commit | Fichiers | But | Test « absorbé en amont ? » | Retrait |
+|---|---|---|---|---|---|
+| 1 | `90790b7f7` | `terminal/bin/strata`, `strata_cli/launch/{cmd,runner,settings}.py`, `serve/test_qwen4_kind.py`, `tests/terminal/test_qwen4_launch.py` | `--resident-experts` pour qwen4-35b-a3b (mode low-RAM) + `pick_python` essaie `terminal/.venv` | `git grep resident-experts origin/main -- terminal/strata_cli/launch/cmd.py` | `git revert 90790b7f7` |
+| 2 | `2c151d3f8` | `strata_cli/client.py` | cache opener urllib par racine serveur — monitor au repos ~½ cœur → ~0 | grep `_opener_for` dans `origin/main:terminal/strata_cli/client.py` | `git revert 2c151d3f8` |
+| 3 | `268008339` | `strata_cli/launch/{cmd,runner,settings}.py`, `strata_control/vision_reader.py`, `tests/terminal/test_launch.py` | `--vision-tokens N` ; `--vision gpu` sur carte ≤24 Go gardé tel que demandé : lecteur GPU élastique (`elastic` + `--vram-elastic`), budget 300→1024 | grep `vision-tokens` / `GPU_MAX_TOKENS` dans origin/main | `git revert 268008339` |
+| 4 | `dc284c190` | `strata_cli/launch/screens.py`, `tests/terminal/test_launch.py` | écran Pictures : entrée « Yes, on the graphics card » → `vision=gpu` sans aucun flag (règle 24 Go contournée explicitement) | idem #3 | `git revert dc284c190` |
+
+### B. Fichiers machine non suivis (jamais poussés, rien à retirer)
+
+- 11 `build-*.bat` : builds moteur à plancher AVX/SSE4.2 pour i7-2700K **sans AVX2** (`-DSTRATA_ISA_FLOOR=avx`, engine/CMakeLists.txt:56) — q4_lite (0.1.75.2→0.1.94), glimmer (baseline SSE4.2 + dispatch runtime), flashnext, nemochonk, standalone ;
+- 3 `pack_*.py` : packaging des composants locaux `...-cuda-local` (q4_lite, glimmer) ;
+- 12 `.bak` (run configs, `qwen4_family/fit.py` du 16/12), `.openfox/`, `.playwright-cli/`, `terminal/nul` — laissés untracked.
+
+Le journal perso `NOTES-LOCAL-SETUP.md` (épingle moteur, pare-feu, procédures de mise à jour) est **suivi dans le fork** — il n'est jamais poussé en amont.
+
+### C. Branches de sécurité supprimées le 2026-12-25 (pointes recoverables ~30 jours via reflog)
+
+`f0e0d4ae1` resident-experts (→ main `90790b7f7`) · `d1ded2363` + `ca5308bf3` fix monitor (→ main `2c151d3f8`) · `16b593746` WIP catalogue UkisAI (abandonné, NOTES §10) · `799024958` GSQ-RCO Swift (abandonné, NOTES §10) · `d695e3436` ports PR 0.2.22 (obsolètes). Worktrees `Temp\strata-head-check` (209be8e61) et `Strata-wt-0184` (eb6613fa6, build 0.1.84 packagé) retirés.
+
+### D. État machine hors git (détails : NOTES-LOCAL-SETUP.md §2, §9–§11)
+
+Épingles q4_lite + glimmer → `0.1.92-windows-x86_64-cuda-local` (`AppData\Local\Strata\components\shapes\*\.updates\state.json`) ; réglages run configs (`--pcie-frac 1.0`, `--conversation-spill-mib 0`, cache 8192/2048, dflash2, parallel 2) ; règle pare-feu « Strata 8080 » ; tests : 3 échecs environnementaux connus (NOTES §7) + 2 dérives amont (`--effort medium` accepté en amont, catalogue Mac élargi).
+
